@@ -19,21 +19,60 @@
         function isViteWsFailure(reason, filename) {
           var msg = '';
           var stack = '';
+          var targetUrl = '';
+          var isWsTarget = false;
           if (typeof reason === 'string') {
             msg = reason;
           } else if (reason && typeof reason === 'object') {
             msg = String(reason.message || reason.type || '');
             stack = String(reason.stack || '');
+            var target = reason.target || reason.currentTarget;
+            if (target && typeof target === 'object') {
+              if (typeof target.url === 'string') {
+                targetUrl = target.url;
+              }
+              if (target.constructor && target.constructor.name === 'WebSocket') {
+                isWsTarget = true;
+              }
+            }
           }
-          var combined = (msg + ' ' + stack + ' ' + String(filename || '')).toLowerCase();
+          var combined = (
+            msg +
+            ' ' +
+            stack +
+            ' ' +
+            String(filename || '') +
+            ' ' +
+            targetUrl
+          ).toLowerCase();
           var isKnownMsg =
             combined.indexOf('websocket closed without opened') !== -1 ||
-            combined.indexOf('failed to connect to websocket') !== -1;
+            combined.indexOf('failed to connect to websocket') !== -1 ||
+            combined.indexOf('[vite] server connection lost') !== -1 ||
+            combined.indexOf('server connection lost. polling for restart') !== -1 ||
+            combined.indexOf('vite-hmr') !== -1;
           var isViteClient =
             combined.indexOf('@vite/client') !== -1 ||
+            combined.indexOf('vite/dist/client') !== -1 ||
             combined.indexOf('vite-hmr') !== -1 ||
             combined.indexOf('setupwebsocket') !== -1;
-          return isKnownMsg || (isViteClient && combined.indexOf('websocket') !== -1);
+          if (isKnownMsg) return true;
+          if (
+            isViteClient &&
+            (combined.indexOf('websocket') !== -1 ||
+              combined.indexOf('connection') !== -1 ||
+              combined.indexOf('failed to fetch') !== -1 ||
+              combined.indexOf('networkerror') !== -1 ||
+              combined.indexOf('ping') !== -1)
+          ) {
+            return true;
+          }
+          return (
+            isWsTarget &&
+            (combined.indexOf('vite') !== -1 ||
+              combined.indexOf('hmr') !== -1 ||
+              combined.indexOf('token=') !== -1)
+          );
         }
         window.addEventListener('unhandledrejection', function (event) {
           if (event && isViteWsFailure(event.reason)) {

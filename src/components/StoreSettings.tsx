@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { QrCode, UserPlus, Trash2, CheckCircle2, Store as StoreIcon } from 'lucide-react';
 import type { Store, UserPublic } from '../types';
 import { isSafeMediaUrl } from '../utils/posLogic';
+import { formatFriendlyErrorMessage } from '../utils/errorMessages';
 
 interface StoreSettingsProps {
   store: Store;
@@ -80,9 +81,7 @@ export const StoreSettings: React.FC<StoreSettingsProps> = ({
       });
       setProfileMsg('Profil warung dan QRIS berhasil disimpan.');
     } catch (err) {
-      setProfileErr(
-        err instanceof Error ? err.message : 'Gagal menyimpan profil.',
-      );
+      setProfileErr(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setSavingProfile(false);
     }
@@ -104,9 +103,7 @@ export const StoreSettings: React.FC<StoreSettingsProps> = ({
       setCashierPassword('');
       setCashierMsg('Akun kasir berhasil ditambahkan.');
     } catch (err) {
-      setCashierErr(
-        err instanceof Error ? err.message : 'Gagal menambah kasir.',
-      );
+      setCashierErr(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setAddingCashier(false);
     }
@@ -356,9 +353,7 @@ export const StoreSettings: React.FC<StoreSettingsProps> = ({
                           await onDeleteCashier(c.id);
                         } catch (err) {
                           setCashierErr(
-                            err instanceof Error
-                              ? err.message
-                              : 'Gagal menghapus akun kasir.',
+                            formatFriendlyErrorMessage(err, 'delete'),
                           );
                         }
                       }}

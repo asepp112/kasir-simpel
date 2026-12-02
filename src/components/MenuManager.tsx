@@ -17,6 +17,7 @@ import {
   isSafeMediaUrl,
   PRODUCT_CATEGORIES,
 } from '../utils/posLogic';
+import { formatFriendlyErrorMessage } from '../utils/errorMessages';
 
 interface MenuManagerProps {
   products: Product[];
@@ -177,7 +178,7 @@ export const MenuManager: React.FC<MenuManagerProps> = ({
       }
       setModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan barang.');
+      setError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setSaving(false);
     }
@@ -189,9 +190,7 @@ export const MenuManager: React.FC<MenuManagerProps> = ({
     try {
       await onUpdateProduct(product.id, { outOfStock: !product.outOfStock });
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'Gagal mengubah status stok.',
-      );
+      setActionError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setTogglingId(null);
     }
@@ -203,9 +202,7 @@ export const MenuManager: React.FC<MenuManagerProps> = ({
       await onDeleteProduct(productId);
       setConfirmDeleteId(null);
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'Gagal menghapus barang.',
-      );
+      setActionError(formatFriendlyErrorMessage(err, 'delete'));
     }
   };
 

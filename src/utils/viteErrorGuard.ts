@@ -4,6 +4,8 @@ export function isViteWebSocketRejection(
 ): boolean {
   let message = '';
   let stack = '';
+  let targetUrl = '';
+  let isWebSocketTarget = false;
 
   if (typeof reason === 'string') {
     message = reason;
@@ -12,6 +14,9 @@ export function isViteWebSocketRejection(
       message?: unknown;
       type?: unknown;
       stack?: unknown;
+      cause?: unknown;
+      target?: unknown;
+      currentTarget?: unknown;
     };
     if (typeof record.message === 'string') {
       message = record.message;
@@ -21,22 +26,69 @@ export function isViteWebSocketRejection(
     if (typeof record.stack === 'string') {
       stack = record.stack;
     }
+    if (record.cause && typeof record.cause === 'object') {
+      const causeRecord = record.cause as { message?: unknown; stack?: unknown };
+      if (typeof causeRecord.message === 'string') {
+        message += ` ${causeRecord.message}`;
+      }
+      if (typeof causeRecord.stack === 'string') {
+        stack += ` ${causeRecord.stack}`;
+      }
+    }
+    const target = (record.target ?? record.currentTarget) as
+      | { url?: unknown; constructor?: { name?: string } }
+      | undefined;
+    if (target && typeof target === 'object') {
+      if (typeof target.url === 'string') {
+        targetUrl = target.url;
+      }
+      if (target.constructor?.name === 'WebSocket') {
+        isWebSocketTarget = true;
+      }
+    }
   }
 
-  const combined = `${message} ${stack} ${filename || ''}`.toLowerCase();
+  const combined =
+    `${message} ${stack} ${filename || ''} ${targetUrl}`.toLowerCase();
+
   const isKnownViteWsMessage =
     combined.includes('websocket closed without opened') ||
-    combined.includes('failed to connect to websocket');
+    combined.includes('failed to connect to websocket') ||
+    combined.includes('[vite] server connection lost') ||
+    combined.includes('server connection lost. polling for restart') ||
+    combined.includes('vite-hmr');
 
   const isFromViteClient =
     combined.includes('@vite/client') ||
+    combined.includes('vite/dist/client') ||
     combined.includes('vite-hmr') ||
     combined.includes('setupwebsocket');
 
-  return (
-    isKnownViteWsMessage ||
-    (isFromViteClient && combined.includes('websocket'))
-  );
+  if (isKnownViteWsMessage) {
+    return true;
+  }
+
+  if (
+    isFromViteClient &&
+    (combined.includes('websocket') ||
+      combined.includes('connection') ||
+      combined.includes('failed to fetch') ||
+      combined.includes('networkerror') ||
+      combined.includes('ping'))
+  ) {
+    return true;
+  }
+
+  if (
+    isWebSocketTarget &&
+    (combined.includes('vite') ||
+      combined.includes('hmr') ||
+      combined.includes('token='))
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 let guardInstalled = false;
@@ -49,7 +101,11 @@ export function installVitePreviewErrorGuard(
   const flaggedWindow = targetWindow as
     | (Window & { __kasirSimpelViteGuard?: boolean })
     | undefined;
-  if (!flaggedWindow || guardInstalled || flaggedWindow.__kasirSimpelViteGuard) {
+  if (
+    !flaggedWindow ||
+    guardInstalled ||
+    flaggedWindow.__kasirSimpelViteGuard
+  ) {
     return () => undefined;
   }
   guardInstalled = true;
@@ -74,7 +130,11 @@ export function installVitePreviewErrorGuard(
 
   return () => {
     guardInstalled = false;
-    flaggedWindow.removeEventListener('unhandledrejection', onUnhandledRejection);
+    flaggedWindow.__kasirSimpelViteGuard = false;
+    flaggedWindow.removeEventListener(
+      'unhandledrejection',
+      onUnhandledRejection,
+    );
     flaggedWindow.removeEventListener('error', onWindowError);
   };
 }

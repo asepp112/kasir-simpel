@@ -44,6 +44,7 @@ import {
   PRODUCT_CATEGORIES,
   QUICK_CASH_DENOMINATIONS,
 } from '../utils/posLogic';
+import { formatFriendlyErrorMessage } from '../utils/errorMessages';
 import {
   KitchenTicketModal,
   type KitchenTicketData,
@@ -59,6 +60,7 @@ interface PosTerminalProps {
   queuedEntries?: QueuedCheckoutEntry[];
   syncingQueue?: boolean;
   syncBannerMessage?: string;
+  syncBannerTone?: 'success' | 'warning';
   onDismissSyncBanner?: () => void;
   onRetryQueue?: () => void;
   onCheckout: (
@@ -114,6 +116,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
   queuedEntries = [],
   syncingQueue = false,
   syncBannerMessage = '',
+  syncBannerTone = 'success',
   onDismissSyncBanner,
   onRetryQueue,
   onCheckout,
@@ -137,7 +140,9 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [kitchenTicket, setKitchenTicket] = useState<KitchenTicketData | null>(
@@ -294,9 +299,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
         `Pesanan "${saved.customerLabel}" disimpan ke daftar Pesanan Aktif.`,
       );
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal menyimpan pesanan aktif.',
-      );
+      setError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setSavingOrder(false);
     }
@@ -379,9 +382,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
         );
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal memproses pembayaran.',
-      );
+      setError(formatFriendlyErrorMessage(err, 'checkout'));
     } finally {
       checkoutLockRef.current = false;
       setSubmitting(false);
@@ -814,7 +815,9 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
               role="status"
               data-testid="offline-sync-banner"
               className={`p-3.5 rounded-xl border text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                queuedEntries.length > 0 || !isOnline
+                queuedEntries.length > 0 ||
+                !isOnline ||
+                syncBannerTone === 'warning'
                   ? 'bg-amber-50 border-amber-200 text-amber-950'
                   : 'bg-emerald-50 border-emerald-200 text-emerald-900'
               }`}
@@ -880,6 +883,22 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
                 type="button"
                 onClick={() => setStatusMessage('')}
                 className="text-xs font-bold text-emerald-800 underline cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
+
+          {actionError && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 font-medium flex items-center justify-between gap-2"
+            >
+              <span>{actionError}</span>
+              <button
+                type="button"
+                onClick={() => setActionError('')}
+                className="text-xs font-bold text-red-800 underline cursor-pointer shrink-0"
               >
                 Tutup
               </button>
@@ -981,9 +1000,22 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onDeleteOpenOrder(order.id)}
+                            disabled={deletingOrderId === order.id}
+                            onClick={async () => {
+                              setActionError('');
+                              setDeletingOrderId(order.id);
+                              try {
+                                await onDeleteOpenOrder(order.id);
+                              } catch (err) {
+                                setActionError(
+                                  formatFriendlyErrorMessage(err, 'delete'),
+                                );
+                              } finally {
+                                setDeletingOrderId(null);
+                              }
+                            }}
                             aria-label={`Hapus pesanan ${order.customerLabel}`}
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer"
+                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer disabled:opacity-60"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>

@@ -8,6 +8,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { api, type AuthResponse, type SuperAdminStatus } from '../utils/apiClient';
+import { formatFriendlyErrorMessage } from '../utils/errorMessages';
 import { UserGuide } from './UserGuide';
 
 interface AuthGateProps {
@@ -53,7 +54,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
       const auth = await api.createDemoSession(role);
       onAuthenticated(auth);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal masuk ke mode demo.');
+      setError(formatFriendlyErrorMessage(err, 'auth'));
     } finally {
       setLoading(false);
     }
@@ -70,7 +71,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
       });
       onAuthenticated(auth);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal masuk.');
+      setError(formatFriendlyErrorMessage(err, 'auth'));
     } finally {
       setLoading(false);
     }
@@ -91,7 +92,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
       });
       onAuthenticated(auth);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan warung.');
+      setError(formatFriendlyErrorMessage(err, 'auth'));
     } finally {
       setLoading(false);
     }
@@ -116,7 +117,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
         onAuthenticated(auth);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal masuk Super Admin.');
+      setError(formatFriendlyErrorMessage(err, 'auth'));
     } finally {
       setLoading(false);
     }

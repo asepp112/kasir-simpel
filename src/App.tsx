@@ -9,6 +9,7 @@ import type {
   Transaction,
 } from './types';
 import { api, type AuthResponse, type StoreSnapshot } from './utils/apiClient';
+import { formatFriendlyErrorMessage } from './utils/errorMessages';
 import { isTransientSyncError, offlineQueue } from './utils/offlineQueue';
 import { AuthGate } from './components/AuthGate';
 import { PosTerminal } from './components/PosTerminal';
@@ -44,12 +45,17 @@ export default function App() {
   );
   const [syncingQueue, setSyncingQueue] = useState(false);
   const [syncBannerMessage, setSyncBannerMessage] = useState('');
+  const [syncBannerTone, setSyncBannerTone] = useState<'success' | 'warning'>(
+    'success',
+  );
   const autostartAttemptedRef = useRef(false);
   const syncingQueueRef = useRef(false);
+  const hasLoadedSnapshotRef = useRef(false);
 
   const fetchStoreData = useCallback(
     async (token: string, storeId: string) => {
       const data = await api.getStoreSnapshot(token, storeId);
+      hasLoadedSnapshotRef.current = true;
       setSnapshot(data);
     },
     [],
@@ -57,6 +63,7 @@ export default function App() {
 
   const fetchAdminData = useCallback(async (token: string) => {
     const data = await api.getSuperAdminOverview(token);
+    hasLoadedSnapshotRef.current = true;
     setAdminOverview(data);
   }, []);
 
@@ -132,6 +139,16 @@ export default function App() {
         return;
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (force) {
+          setSyncBannerTone('warning');
+          setSyncBannerMessage(
+            'Perangkat sedang offline. Transaksi tetap aman di antrean lokal dan akan dikirim otomatis saat koneksi pulih.',
+          );
+        }
+        return;
+      }
+
       syncingQueueRef.current = true;
       setSyncingQueue(true);
       let syncedCount = 0;
@@ -151,8 +168,7 @@ export default function App() {
             await offlineQueue.remove(entry.idempotencyKey);
             syncedCount += 1;
           } catch (err) {
-            const msg =
-              err instanceof Error ? err.message : 'Gagal sinkronisasi transaksi.';
+            const msg = formatFriendlyErrorMessage(err, 'sync');
             await offlineQueue.markRetryFailure(entry.idempotencyKey, msg);
             if (isTransientSyncError(err)) {
               break;
@@ -162,11 +178,17 @@ export default function App() {
 
         const remaining = await refreshQueueList(storeId);
         if (syncedCount > 0) {
-          await fetchStoreData(auth.token, storeId);
+          await fetchStoreData(auth.token, storeId).catch(() => undefined);
+          setSyncBannerTone('success');
           setSyncBannerMessage(
             remaining.length === 0
               ? `${syncedCount} transaksi antrean berhasil tersinkronisasi.`
               : `${syncedCount} transaksi tersinkronisasi, ${remaining.length} menunggu koneksi.`,
+          );
+        } else if (force && remaining.length > 0) {
+          setSyncBannerTone('warning');
+          setSyncBannerMessage(
+            'Koneksi masih tersendat sehingga sinkronisasi tertunda. Transaksi aman di antrean lokal dan akan dicoba kirim ulang otomatis tanpa duplikasi.',
           );
         }
       } finally {
@@ -231,6 +253,7 @@ export default function App() {
     }
 
     let cancelled = false;
+    hasLoadedSnapshotRef.current = false;
     setLoadingData(true);
     setLoadError('');
 
@@ -241,11 +264,12 @@ export default function App() {
         } else if (auth.user.storeId) {
           await fetchStoreData(auth.token, auth.user.storeId);
         }
-      } catch (err) {
         if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : 'Gagal memuat data warung.',
-          );
+          setLoadError('');
+        }
+      } catch (err) {
+        if (!cancelled && !hasLoadedSnapshotRef.current) {
+          setLoadError(formatFriendlyErrorMessage(err, 'load'));
         }
       } finally {
         if (!cancelled) {
@@ -276,6 +300,7 @@ export default function App() {
     if (auth) {
       await api.logout(auth.token).catch(() => undefined);
     }
+    hasLoadedSnapshotRef.current = false;
     setAuth(null);
     setSnapshot(null);
     setAdminOverview(null);
@@ -517,9 +542,16 @@ export default function App() {
           <div className="max-w-4xl mx-auto px-4 pt-6">
             <div
               role="alert"
-              className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 font-medium"
+              className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 font-medium flex items-center justify-between gap-3"
             >
-              {loadError}
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={() => setLoadError('')}
+                className="text-xs font-bold underline cursor-pointer shrink-0"
+              >
+                Tutup
+              </button>
             </div>
           </div>
         )}
@@ -558,6 +590,7 @@ export default function App() {
                 queuedEntries={queuedEntries}
                 syncingQueue={syncingQueue}
                 syncBannerMessage={syncBannerMessage}
+                syncBannerTone={syncBannerTone}
                 onDismissSyncBanner={() => setSyncBannerMessage('')}
                 onRetryQueue={() => flushOfflineQueue(true)}
                 onCheckout={async (
@@ -571,7 +604,9 @@ export default function App() {
                       payload,
                       { timeoutMs: 12_000 },
                     );
-                    await fetchStoreData(auth.token, snapshot.store.id);
+                    await fetchStoreData(auth.token, snapshot.store.id).catch(
+                      () => undefined,
+                    );
                     return {
                       status: 'synced',
                       transaction: res.transaction,
@@ -588,10 +623,7 @@ export default function App() {
                         retryCount: 0,
                         nextRetryAt: Date.now() + 2000,
                         status: 'pending',
-                        lastError:
-                          err instanceof Error
-                            ? err.message
-                            : 'Menunggu koneksi pulih.',
+                        lastError: formatFriendlyErrorMessage(err, 'sync'),
                       };
                       await offlineQueue.enqueue(entry);
                       await refreshQueueList(snapshot.store.id);

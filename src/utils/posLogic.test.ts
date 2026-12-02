@@ -18,6 +18,10 @@ import {
 } from './posLogic';
 import type { FeeSettlement, StoreExpense, Transaction } from '../types';
 import { isViteWebSocketRejection } from './viteErrorGuard';
+import {
+  formatFriendlyErrorMessage,
+  isLikelyTechnicalErrorMessage,
+} from './errorMessages';
 
 test('formatRupiah formats Indonesian currency without decimals', () => {
   assert.equal(formatRupiah(0), 'Rp 0');
@@ -539,10 +543,24 @@ test('isViteWebSocketRejection catches Vite HMR WebSocket failures without suppr
     true,
   );
   assert.equal(
+    isViteWebSocketRejection('[vite] server connection lost. Polling for restart...'),
+    true,
+  );
+  assert.equal(
     isViteWebSocketRejection(
       new Error('WebSocket handshake failed'),
       'https://example.com/@vite/client',
     ),
+    true,
+  );
+  assert.equal(
+    isViteWebSocketRejection({
+      type: 'error',
+      target: {
+        url: 'wss://preview.example.com/?token=abc123',
+        constructor: { name: 'WebSocket' },
+      },
+    }),
     true,
   );
   assert.equal(
@@ -554,4 +572,48 @@ test('isViteWebSocketRejection catches Vite HMR WebSocket failures without suppr
     false,
   );
 });
+
+test('formatFriendlyErrorMessage converts technical errors to clear Indonesian cashier messages while keeping validation messages', () => {
+  assert.equal(isLikelyTechnicalErrorMessage('Failed to fetch'), true);
+  assert.equal(
+    isLikelyTechnicalErrorMessage('Unexpected token < in JSON at position 0'),
+    true,
+  );
+  assert.equal(
+    isLikelyTechnicalErrorMessage('Uang tunai masih kurang Rp 500.'),
+    false,
+  );
+
+  const checkoutNetMsg = formatFriendlyErrorMessage(
+    new TypeError('Failed to fetch'),
+    'checkout',
+  );
+  assert.ok(checkoutNetMsg.includes('antrean lokal'));
+  assert.ok(!checkoutNetMsg.includes('TypeError'));
+  assert.ok(!checkoutNetMsg.includes('Failed to fetch'));
+
+  const deleteTechMsg = formatFriendlyErrorMessage(
+    new Error('SyntaxError: Unexpected token < in JSON\n  at parse (<anonymous>)'),
+    'delete',
+  );
+  assert.ok(deleteTechMsg.includes('belum dapat dihapus'));
+  assert.ok(!deleteTechMsg.includes('SyntaxError'));
+  assert.ok(!deleteTechMsg.includes('at parse'));
+
+  const syncProxyMsg = formatFriendlyErrorMessage(
+    { status: 502, isNetworkError: true, message: 'Permintaan gagal (502)' },
+    'sync',
+  );
+  assert.ok(syncProxyMsg.includes('antrean lokal'));
+  assert.ok(!syncProxyMsg.includes('502'));
+
+  assert.equal(
+    formatFriendlyErrorMessage(
+      new Error('Uang tunai masih kurang Rp 500.'),
+      'checkout',
+    ),
+    'Uang tunai masih kurang Rp 500.',
+  );
+});
+
 

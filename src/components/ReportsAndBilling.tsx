@@ -38,6 +38,7 @@ import {
   formatRupiah,
   getLocalIsoDate,
 } from '../utils/posLogic';
+import { formatFriendlyErrorMessage } from '../utils/errorMessages';
 import { triggerPrintTarget } from '../utils/printTarget';
 
 type ReportPeriod = 'today' | '7d' | 'month' | 'all';
@@ -108,6 +109,11 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
   const [serverTxPage, setServerTxPage] =
     useState<PaginatedResult<Transaction> | null>(null);
   const [deleteMessage, setDeleteMessage] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deletingTxId, setDeletingTxId] = useState<string | null>(null);
+  const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(
+    null,
+  );
   const [settlementNote, setSettlementNote] = useState('');
   const [settling, setSettling] = useState(false);
   const [settleMessage, setSettleMessage] = useState('');
@@ -236,9 +242,7 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
       setSettlementNote('');
       setSettleMessage('Setoran biaya layanan berhasil dikonfirmasi.');
     } catch (err) {
-      setSettleError(
-        err instanceof Error ? err.message : 'Gagal mencatat setoran.',
-      );
+      setSettleError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setSettling(false);
     }
@@ -269,9 +273,7 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
       setExpAmount('');
       setExpMessage('Pengeluaran warung berhasil dicatat.');
     } catch (err) {
-      setExpError(
-        err instanceof Error ? err.message : 'Gagal mencatat pengeluaran.',
-      );
+      setExpError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setSavingExp(false);
     }
@@ -593,9 +595,22 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
                   {isOwner && (
                     <button
                       type="button"
-                      onClick={() => onDeleteExpense(exp.id)}
+                      disabled={deletingExpenseId === exp.id}
+                      onClick={async () => {
+                        setExpError('');
+                        setDeletingExpenseId(exp.id);
+                        try {
+                          await onDeleteExpense(exp.id);
+                        } catch (err) {
+                          setExpError(
+                            formatFriendlyErrorMessage(err, 'delete'),
+                          );
+                        } finally {
+                          setDeletingExpenseId(null);
+                        }
+                      }}
                       aria-label={`Hapus pengeluaran ${exp.title}`}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer disabled:opacity-60"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -863,6 +878,22 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
           </div>
         </div>
 
+        {deleteError && (
+          <div
+            role="alert"
+            className="mx-5 mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800 flex items-center justify-between gap-2"
+          >
+            <span>{deleteError}</span>
+            <button
+              type="button"
+              onClick={() => setDeleteError('')}
+              className="font-bold underline cursor-pointer shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {deleteMessage && (
           <div
             role="status"
@@ -946,7 +977,16 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
                   {onDiscardQueuedEntry && (
                     <button
                       type="button"
-                      onClick={() => onDiscardQueuedEntry(entry.idempotencyKey)}
+                      onClick={async () => {
+                        setDeleteError('');
+                        try {
+                          await onDiscardQueuedEntry(entry.idempotencyKey);
+                        } catch (err) {
+                          setDeleteError(
+                            formatFriendlyErrorMessage(err, 'delete'),
+                          );
+                        }
+                      }}
                       aria-label="Hapus antrean lokal"
                       className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer"
                     >
@@ -1036,32 +1076,49 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
+                              disabled={deletingTxId === tx.id}
                               onClick={async () => {
-                                const result = await onDeleteTransaction(tx.id);
-                                setConfirmDeleteTxId(null);
-                                const removedFee =
-                                  result &&
-                                  typeof result.removedSettlementAmount ===
-                                    'number'
-                                    ? result.removedSettlementAmount
-                                    : tx.platformFee;
-                                setDeleteMessage(
-                                  removedFee > 0
-                                    ? `Transaksi ${tx.receiptNumber} (${formatRupiah(
-                                        tx.storeNetRevenue,
-                                      )}) dihapus. Omzet warung & potongan DANA ${danaAccount} (-${formatRupiah(
-                                        removedFee,
-                                      )}) otomatis terkoreksi.`
-                                    : `Transaksi ${tx.receiptNumber} (${formatRupiah(
-                                        tx.storeNetRevenue,
-                                      )}) dihapus dan omzet warung otomatis terkoreksi.`,
-                                );
+                                setDeleteError('');
+                                setDeletingTxId(tx.id);
+                                try {
+                                  const result = await onDeleteTransaction(
+                                    tx.id,
+                                  );
+                                  setConfirmDeleteTxId(null);
+                                  const removedFee =
+                                    result &&
+                                    typeof result.removedSettlementAmount ===
+                                      'number'
+                                      ? result.removedSettlementAmount
+                                      : tx.platformFee;
+                                  setDeleteMessage(
+                                    removedFee > 0
+                                      ? `Transaksi ${tx.receiptNumber} (${formatRupiah(
+                                          tx.storeNetRevenue,
+                                        )}) dihapus. Omzet warung & potongan DANA ${danaAccount} (-${formatRupiah(
+                                          removedFee,
+                                        )}) otomatis terkoreksi.`
+                                      : `Transaksi ${tx.receiptNumber} (${formatRupiah(
+                                          tx.storeNetRevenue,
+                                        )}) dihapus dan omzet warung otomatis terkoreksi.`,
+                                  );
+                                } catch (err) {
+                                  setDeleteError(
+                                    formatFriendlyErrorMessage(err, 'delete'),
+                                  );
+                                } finally {
+                                  setDeletingTxId(null);
+                                }
                               }}
                               aria-label={`Konfirmasi hapus transaksi ${tx.receiptNumber}`}
-                              className="min-h-[44px] px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              className="min-h-[44px] px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"
                             >
                               <Check className="w-3.5 h-3.5" />
-                              <span>Hapus</span>
+                              <span>
+                                {deletingTxId === tx.id
+                                  ? 'Menghapus...'
+                                  : 'Hapus'}
+                              </span>
                             </button>
                             <button
                               type="button"

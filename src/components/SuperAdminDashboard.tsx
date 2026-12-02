@@ -20,6 +20,7 @@ import {
   formatRupiah,
   paginateItems,
 } from '../utils/posLogic';
+import { formatFriendlyErrorMessage } from '../utils/errorMessages';
 
 const STORES_PAGE_SIZE = 10;
 const SETTLEMENTS_PAGE_SIZE = 10;
@@ -64,6 +65,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
     useState<PaginatedResult<SuperAdminStoreRow> | null>(null);
   const [settlementsPage, setSettlementsPage] = useState(1);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState('');
   const [danaNumber, setDanaNumber] = useState(
     overview.platformPayout.accountNumber,
   );
@@ -142,9 +144,12 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
   );
 
   const handleVerify = async (id: string) => {
+    setVerifyError('');
     setVerifyingId(id);
     try {
       await onVerifySettlement(id);
+    } catch (err) {
+      setVerifyError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setVerifyingId(null);
     }
@@ -165,11 +170,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
         `Pengaturan auto-potong ke DANA ${danaNumber} berhasil disimpan.`,
       );
     } catch (err) {
-      setConfigError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal menyimpan pengaturan DANA.',
-      );
+      setConfigError(formatFriendlyErrorMessage(err, 'save'));
     } finally {
       setSavingConfig(false);
     }
@@ -527,6 +528,22 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
             </p>
           </div>
         </div>
+
+        {verifyError && (
+          <div
+            role="alert"
+            className="mx-5 mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium flex items-center justify-between gap-2"
+          >
+            <span>{verifyError}</span>
+            <button
+              type="button"
+              onClick={() => setVerifyError('')}
+              className="font-bold underline cursor-pointer shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
 
         {pagedSettlements.total === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">

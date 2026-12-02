@@ -81,12 +81,20 @@ async function requestJson<T>(
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new ApiRequestError(
-        typeof data?.error === 'string'
-          ? data.error
-          : `Permintaan gagal (${res.status})`,
-        { status: res.status, isNetworkError: res.status >= 500 },
-      );
+      const serverMsg =
+        typeof data?.error === 'string' && data.error.trim()
+          ? data.error.trim()
+          : '';
+      const fallbackMsg =
+        res.status >= 500
+          ? 'Server sedang sibuk atau koneksi pratinjau tersendat. Data Anda tetap aman, silakan coba lagi sebentar.'
+          : res.status === 401
+            ? 'Sesi login Anda telah berakhir. Silakan masuk kembali.'
+            : 'Permintaan belum dapat diproses. Silakan coba lagi.';
+      throw new ApiRequestError(serverMsg || fallbackMsg, {
+        status: res.status,
+        isNetworkError: res.status >= 500,
+      });
     }
     return data as T;
   } catch (err) {
