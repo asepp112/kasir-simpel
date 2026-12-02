@@ -11,6 +11,7 @@ import {
   buildWhatsAppReceiptUrl,
   formatIndonesianDateTime,
   formatRupiah,
+  PLATFORM_FEE_THRESHOLD,
 } from '../utils/posLogic';
 import { triggerPrintTarget } from '../utils/printTarget';
 import { KitchenTicketModal } from './KitchenTicketModal';
@@ -18,16 +19,25 @@ import { KitchenTicketModal } from './KitchenTicketModal';
 interface ReceiptModalProps {
   transaction: Transaction;
   store: Store;
+  isReprint?: boolean;
   onClose: () => void;
 }
 
 export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   transaction,
   store,
+  isReprint = false,
   onClose,
 }) => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [kitchenTicketOpen, setKitchenTicketOpen] = useState(false);
+
+  const showServiceFee =
+    transaction.subtotal >= PLATFORM_FEE_THRESHOLD &&
+    transaction.platformFee > 0;
+  const displayTotal = showServiceFee
+    ? transaction.buyerTotal
+    : transaction.subtotal;
 
   const waUrl = buildWhatsAppReceiptUrl({
     storeName: store.name,
@@ -71,7 +81,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               id="receipt-modal-title"
               className="text-base font-bold text-slate-900"
             >
-              Transaksi Berhasil
+              {isReprint ? 'Detail & Cetak Ulang Struk' : 'Transaksi Berhasil'}
             </h2>
           </div>
           <button
@@ -85,66 +95,73 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         </div>
 
         <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
-          {/* Thermal 58mm Preview Surface */}
+          {/* Thermal 58mm Preview Surface (~32 char width) */}
           <div
             id="thermal-receipt-print"
-            className="mx-auto max-w-[290px] bg-slate-50 border border-slate-200 rounded-xl p-4 font-mono text-xs text-slate-900 space-y-2.5"
+            data-testid="thermal-receipt-preview"
+            className="mx-auto w-[264px] max-w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 font-mono text-[11px] leading-[1.4] text-slate-900 space-y-2.5 overflow-hidden"
           >
             <div className="text-center space-y-0.5 pb-2 border-b border-dashed border-slate-300">
-              <p className="text-sm font-bold uppercase tracking-wide">
+              <p className="text-[13px] font-bold uppercase tracking-wide break-words">
                 {store.name}
               </p>
               {store.address && (
-                <p className="text-[11px] text-slate-600 leading-snug">
+                <p className="text-[10px] text-slate-600 leading-snug break-words">
                   {store.address}
                 </p>
               )}
               {store.whatsapp && (
-                <p className="text-[11px] text-slate-600">
+                <p className="text-[10px] text-slate-600">
                   WA: {store.whatsapp}
                 </p>
               )}
             </div>
 
-            <div className="space-y-0.5 text-[11px] text-slate-700 pb-2 border-b border-dashed border-slate-300">
-              <div className="flex justify-between">
-                <span>No. Struk</span>
-                <span className="font-semibold text-slate-900">
+            <div className="space-y-0.5 text-[10.5px] text-slate-700 pb-2 border-b border-dashed border-slate-300">
+              <div className="flex justify-between items-start gap-2">
+                <span className="shrink-0">No. Struk</span>
+                <span className="font-semibold text-slate-900 text-right break-all">
                   {transaction.receiptNumber}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span>Waktu</span>
-                <span>{formatIndonesianDateTime(transaction.createdAt)}</span>
+              <div className="flex justify-between items-start gap-2">
+                <span className="shrink-0">Waktu</span>
+                <span className="text-right tabular-nums">
+                  {formatIndonesianDateTime(transaction.createdAt)}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span>Kasir</span>
-                <span>{transaction.cashierName}</span>
+              <div className="flex justify-between items-start gap-2">
+                <span className="shrink-0">Kasir</span>
+                <span className="text-right break-words min-w-0">
+                  {transaction.cashierName}
+                </span>
               </div>
               {transaction.customerLabel && (
-                <div className="flex justify-between">
-                  <span>Pembeli/Meja</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="shrink-0">Meja/Pembeli</span>
+                  <span className="font-semibold text-slate-900 text-right break-words min-w-0">
                     {transaction.customerLabel}
                   </span>
                 </div>
               )}
               {transaction.orderNote && (
-                <div className="pt-1 text-[10px] text-slate-600">
+                <div className="pt-1 text-[10px] text-slate-600 break-words">
                   Catatan: {transaction.orderNote}
                 </div>
               )}
             </div>
 
             <div className="space-y-1.5 pb-2 border-b border-dashed border-slate-300">
-              {transaction.items.map((item) => (
-                <div key={item.productId} className="space-y-0.5">
-                  <p className="font-semibold text-slate-900">{item.name}</p>
-                  <div className="flex justify-between text-[11px] text-slate-700 tabular-nums">
-                    <span>
+              {transaction.items.map((item, idx) => (
+                <div key={`${item.productId}-${idx}`} className="space-y-0.5">
+                  <p className="font-semibold text-slate-900 break-words">
+                    {item.name}
+                  </p>
+                  <div className="flex justify-between items-baseline gap-2 text-[10.5px] text-slate-700 tabular-nums">
+                    <span className="shrink-0">
                       {item.qty} x {formatRupiah(item.price)}
                     </span>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-slate-900 text-right whitespace-nowrap">
                       {formatRupiah(item.lineTotal)}
                     </span>
                   </div>
@@ -155,56 +172,75 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             <div className="space-y-1 tabular-nums text-[11px]">
               {transaction.discountAmount && transaction.discountAmount > 0 ? (
                 <>
-                  <div className="flex justify-between text-slate-700">
-                    <span>Total Item</span>
-                    <span>
+                  <div className="flex justify-between items-baseline gap-2 text-slate-700">
+                    <span className="shrink-0">Total Item</span>
+                    <span className="text-right whitespace-nowrap">
                       {formatRupiah(
                         transaction.grossSubtotal ??
                           transaction.subtotal + transaction.discountAmount,
                       )}
                     </span>
                   </div>
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Diskon Warung</span>
-                    <span>-{formatRupiah(transaction.discountAmount)}</span>
+                  <div className="flex justify-between items-baseline gap-2 text-emerald-700">
+                    <span className="shrink-0">Diskon</span>
+                    <span className="text-right whitespace-nowrap">
+                      -{formatRupiah(transaction.discountAmount)}
+                    </span>
                   </div>
                 </>
               ) : null}
-              <div className="flex justify-between text-slate-700">
-                <span>Subtotal</span>
-                <span>{formatRupiah(transaction.subtotal)}</span>
-              </div>
-              <div className="flex justify-between text-slate-700">
-                <span>Biaya Layanan Aplikasi</span>
-                <span>
-                  {transaction.platformFee > 0
-                    ? formatRupiah(transaction.platformFee)
-                    : 'Rp 0 (Gratis)'}
+
+              <div className="flex justify-between items-baseline gap-2 text-slate-700">
+                <span className="shrink-0">Subtotal</span>
+                <span className="text-right whitespace-nowrap">
+                  {formatRupiah(transaction.subtotal)}
                 </span>
               </div>
-              <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-dashed border-slate-300">
-                <span>TOTAL BAYAR</span>
-                <span>{formatRupiah(transaction.buyerTotal)}</span>
+
+              {showServiceFee && (
+                <div
+                  data-testid="receipt-service-fee-row"
+                  className="flex justify-between items-baseline gap-2 text-slate-700"
+                >
+                  <span className="shrink-0">Biaya Layanan</span>
+                  <span className="text-right whitespace-nowrap">
+                    {formatRupiah(transaction.platformFee)}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex justify-between items-baseline gap-2 text-[13px] font-bold text-slate-900 pt-1.5 border-t border-dashed border-slate-300">
+                <span className="shrink-0">TOTAL BAYAR</span>
+                <span className="text-right whitespace-nowrap">
+                  {formatRupiah(displayTotal)}
+                </span>
               </div>
-              <div className="flex justify-between text-slate-700 pt-1">
-                <span>Pembayaran</span>
-                <span>{transaction.paymentMethod}</span>
+
+              <div className="flex justify-between items-baseline gap-2 text-slate-700 pt-1">
+                <span className="shrink-0">Pembayaran</span>
+                <span className="text-right whitespace-nowrap">
+                  {transaction.paymentMethod}
+                </span>
               </div>
               {transaction.paymentMethod === 'Tunai' && (
                 <>
-                  <div className="flex justify-between text-slate-700">
-                    <span>Tunai Diterima</span>
-                    <span>{formatRupiah(transaction.cashReceived)}</span>
+                  <div className="flex justify-between items-baseline gap-2 text-slate-700">
+                    <span className="shrink-0">Tunai</span>
+                    <span className="text-right whitespace-nowrap">
+                      {formatRupiah(transaction.cashReceived)}
+                    </span>
                   </div>
-                  <div className="flex justify-between font-semibold text-slate-900">
-                    <span>Kembalian</span>
-                    <span>{formatRupiah(transaction.cashChange)}</span>
+                  <div className="flex justify-between items-baseline gap-2 font-semibold text-slate-900">
+                    <span className="shrink-0">Kembali</span>
+                    <span className="text-right whitespace-nowrap">
+                      {formatRupiah(transaction.cashChange)}
+                    </span>
                   </div>
                 </>
               )}
             </div>
 
-            <div className="text-center pt-2 border-t border-dashed border-slate-300 text-[11px] text-slate-600">
+            <div className="text-center pt-2 border-t border-dashed border-slate-300 text-[10px] text-slate-600 space-y-0.5">
               <p>Terima kasih atas kunjungan Anda!</p>
               <p>Struk Digital · Kasir Simpel</p>
             </div>
@@ -262,7 +298,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             onClick={onClose}
             className="w-full min-h-[44px] px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-semibold rounded-xl transition-colors cursor-pointer"
           >
-            Selesai &amp; Transaksi Baru
+            {isReprint ? 'Tutup Struk' : 'Selesai & Transaksi Baru'}
           </button>
         </div>
       </div>

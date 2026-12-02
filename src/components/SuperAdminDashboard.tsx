@@ -125,6 +125,12 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
   ]);
 
   const pagedStores = serverStoresPage ?? clientStoresPage;
+
+  useEffect(() => {
+    if (pagedStores.totalPages > 0 && storesPage > pagedStores.totalPages) {
+      setStoresPage(pagedStores.totalPages);
+    }
+  }, [pagedStores.totalPages, storesPage]);
   const pagedSettlements = useMemo(
     () =>
       paginateItems(

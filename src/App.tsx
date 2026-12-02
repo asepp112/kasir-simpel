@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import type {
+  AdminStoreStatusFilter,
   CheckoutPayload,
   ProductCategory,
   QueuedCheckoutEntry,
@@ -33,7 +34,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<StoreTab>('pos');
   const [loadingData, setLoadingData] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [activeReceipt, setActiveReceipt] = useState<Transaction | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<{
+    transaction: Transaction;
+    isReprint: boolean;
+  } | null>(null);
   const [queuedEntries, setQueuedEntries] = useState<QueuedCheckoutEntry[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -55,6 +59,51 @@ export default function App() {
     const data = await api.getSuperAdminOverview(token);
     setAdminOverview(data);
   }, []);
+
+  const authToken = auth?.token ?? null;
+  const activeStoreId = snapshot?.store.id ?? null;
+
+  const handleFetchTransactionsPage = useCallback(
+    (params: {
+      period?: 'today' | '7d' | 'month' | 'all';
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    }) => {
+      if (!authToken || !activeStoreId) {
+        return Promise.resolve({
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: params.pageSize ?? 20,
+          totalPages: 1,
+        });
+      }
+      return api.getPaginatedTransactions(authToken, activeStoreId, params);
+    },
+    [authToken, activeStoreId],
+  );
+
+  const handleFetchStoresPage = useCallback(
+    (params: {
+      search?: string;
+      statusFilter?: AdminStoreStatusFilter;
+      page?: number;
+      pageSize?: number;
+    }) => {
+      if (!authToken) {
+        return Promise.resolve({
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: params.pageSize ?? 10,
+          totalPages: 1,
+        });
+      }
+      return api.getPaginatedAdminStores(authToken, params);
+    },
+    [authToken],
+  );
 
   const refreshQueueList = useCallback(async (storeId: string | null) => {
     if (!storeId) {
@@ -483,9 +532,7 @@ export default function App() {
         ) : isSuperAdmin && adminOverview ? (
           <SuperAdminDashboard
             overview={adminOverview}
-            onFetchStoresPage={(params) =>
-              api.getPaginatedAdminStores(auth.token, params)
-            }
+            onFetchStoresPage={handleFetchStoresPage}
             onVerifySettlement={async (id) => {
               await api.verifySettlement(auth.token, id);
               await fetchAdminData(auth.token);
@@ -567,7 +614,9 @@ export default function App() {
                   );
                   await fetchStoreData(auth.token, snapshot.store.id);
                 }}
-                onReceiptCreated={(tx) => setActiveReceipt(tx)}
+                onReceiptCreated={(tx) =>
+                  setActiveReceipt({ transaction: tx, isReprint: false })
+                }
               />
             )}
 
@@ -624,14 +673,10 @@ export default function App() {
                   await offlineQueue.remove(idempotencyKey);
                   await refreshQueueList(snapshot.store.id);
                 }}
-                onFetchTransactionsPage={(params) =>
-                  api.getPaginatedTransactions(
-                    auth.token,
-                    snapshot.store.id,
-                    params,
-                  )
+                onFetchTransactionsPage={handleFetchTransactionsPage}
+                onViewReceipt={(tx) =>
+                  setActiveReceipt({ transaction: tx, isReprint: true })
                 }
-                onViewReceipt={(tx) => setActiveReceipt(tx)}
                 onDeleteTransaction={async (txId) => {
                   const res = await api.deleteTransaction(
                     auth.token,
@@ -713,8 +758,9 @@ export default function App() {
 
       {activeReceipt && snapshot && (
         <ReceiptModal
-          transaction={activeReceipt}
+          transaction={activeReceipt.transaction}
           store={snapshot.store}
+          isReprint={activeReceipt.isReprint}
           onClose={() => setActiveReceipt(null)}
         />
       )}

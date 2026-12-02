@@ -4,6 +4,7 @@ import {
   aggregateStoreReport,
   buildAutoDanaSettlement,
   buildTransactionsCsv,
+  buildWhatsAppReceiptMessage,
   buildWhatsAppReceiptUrl,
   calculateCashChange,
   calculatePlatformFee,
@@ -128,10 +129,50 @@ test('normalizeWhatsAppPhone and buildWhatsAppReceiptUrl produce valid wa.me lin
     customerPhone: '08123456789',
     transaction: tx,
   });
+  const decoded = decodeURIComponent(url);
   assert.ok(url.startsWith('https://wa.me/628123456789?text='));
-  assert.ok(decodeURIComponent(url).includes('Biaya Layanan Aplikasi: Rp 500'));
-  assert.ok(decodeURIComponent(url).includes('Total Bayar: Rp 24.500'));
-  assert.ok(decodeURIComponent(url).includes('Pelanggan/Meja: Meja 3'));
+  assert.ok(decoded.includes('Biaya Layanan: Rp 500'));
+  assert.ok(decoded.includes('Total Bayar: Rp 24.500'));
+  assert.ok(decoded.includes('Tunai: Rp 50.000'));
+  assert.ok(decoded.includes('Kembali: Rp 25.500'));
+  assert.ok(decoded.includes('Pelanggan/Meja: Meja 3'));
+  assert.ok(decoded.includes('Struk Digital · Kasir Simpel'));
+  assert.equal(decoded.includes('081226364620'), false);
+  assert.equal(decoded.includes('DANA'), false);
+
+  const smallTx: Transaction = {
+    ...tx,
+    id: 'tx-2',
+    receiptNumber: 'KW-002',
+    items: [
+      {
+        productId: 'p2',
+        name: 'Indomie Rebus Telur',
+        price: 15000,
+        qty: 1,
+        lineTotal: 15000,
+      },
+    ],
+    subtotal: 15000,
+    platformFee: 0,
+    buyerTotal: 15000,
+    storeNetRevenue: 15000,
+    cashReceived: 20000,
+    cashChange: 5000,
+    isFeeEligible: false,
+  };
+  const smallMessage = buildWhatsAppReceiptMessage({
+    storeName: 'Warmindo Mas Budi',
+    transaction: smallTx,
+  });
+  assert.equal(smallMessage.includes('Biaya Layanan'), false);
+  assert.ok(
+    smallMessage.includes(
+      'Subtotal: Rp 15.000\n*Total Bayar: Rp 15.000*\nPembayaran: Tunai\nTunai: Rp 20.000\nKembali: Rp 5.000',
+    ),
+  );
+  assert.equal(smallMessage.includes('081226364620'), false);
+  assert.equal(smallMessage.includes('DANA'), false);
 });
 
 test('isSafeMediaUrl blocks javascript: and allows safe asset paths and image data URLs', () => {

@@ -181,6 +181,15 @@ export const ReportsAndBilling: React.FC<ReportsAndBillingProps> = ({
 
   const pagedTransactions = serverTxPage ?? clientPagedTransactions;
 
+  useEffect(() => {
+    if (
+      pagedTransactions.totalPages > 0 &&
+      txPage > pagedTransactions.totalPages
+    ) {
+      setTxPage(pagedTransactions.totalPages);
+    }
+  }, [pagedTransactions.totalPages, txPage]);
+
   const filteredExpenses = useMemo(() => {
     if (period === 'all') return expenses;
     const now = new Date();

@@ -83,6 +83,7 @@ export const MenuManager: React.FC<MenuManagerProps> = ({
   const [imageUrl, setImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
@@ -183,17 +184,29 @@ export const MenuManager: React.FC<MenuManagerProps> = ({
   };
 
   const handleToggleStock = async (product: Product) => {
+    setActionError('');
     setTogglingId(product.id);
     try {
       await onUpdateProduct(product.id, { outOfStock: !product.outOfStock });
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Gagal mengubah status stok.',
+      );
     } finally {
       setTogglingId(null);
     }
   };
 
   const handleDelete = async (productId: string) => {
-    await onDeleteProduct(productId);
-    setConfirmDeleteId(null);
+    setActionError('');
+    try {
+      await onDeleteProduct(productId);
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Gagal menghapus barang.',
+      );
+    }
   };
 
   return (
@@ -217,6 +230,22 @@ export const MenuManager: React.FC<MenuManagerProps> = ({
           <span>Tambah Barang / Menu</span>
         </button>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 font-medium flex items-center justify-between gap-2"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="text-xs font-bold underline cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* Search & Category Filter */}
       {products.length > 0 && (

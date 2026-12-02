@@ -226,21 +226,21 @@ export function buildWhatsAppReceiptMessage(params: {
     lines.push(`Diskon: -${formatRupiah(transaction.discountAmount)}`);
   }
   lines.push(`Subtotal: ${formatRupiah(transaction.subtotal)}`);
-  lines.push(
-    `Biaya Layanan Aplikasi: ${
-      transaction.platformFee > 0
-        ? formatRupiah(transaction.platformFee)
-        : 'Rp 0 (Gratis)'
-    }`,
-  );
+  if (
+    transaction.subtotal >= PLATFORM_FEE_THRESHOLD &&
+    transaction.platformFee > 0
+  ) {
+    lines.push(`Biaya Layanan: ${formatRupiah(transaction.platformFee)}`);
+  }
   lines.push(`*Total Bayar: ${formatRupiah(transaction.buyerTotal)}*`);
-  lines.push(`Metode: ${transaction.paymentMethod}`);
+  lines.push(`Pembayaran: ${transaction.paymentMethod}`);
   if (transaction.paymentMethod === 'Tunai') {
-    lines.push(`Bayar: ${formatRupiah(transaction.cashReceived)}`);
-    lines.push(`Kembalian: ${formatRupiah(transaction.cashChange)}`);
+    lines.push(`Tunai: ${formatRupiah(transaction.cashReceived)}`);
+    lines.push(`Kembali: ${formatRupiah(transaction.cashChange)}`);
   }
   lines.push('');
-  lines.push('Terima kasih sudah berbelanja!');
+  lines.push('Terima kasih atas kunjungan Anda!');
+  lines.push('Struk Digital · Kasir Simpel');
   return lines.join('\n');
 }
 

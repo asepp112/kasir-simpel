@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QrCode, UserPlus, Trash2, CheckCircle2, Store as StoreIcon } from 'lucide-react';
 import type { Store, UserPublic } from '../types';
 import { isSafeMediaUrl } from '../utils/posLogic';
@@ -41,6 +41,13 @@ export const StoreSettings: React.FC<StoreSettingsProps> = ({
   const [addingCashier, setAddingCashier] = useState(false);
   const [cashierErr, setCashierErr] = useState('');
   const [cashierMsg, setCashierMsg] = useState('');
+
+  useEffect(() => {
+    setName(store.name);
+    setAddress(store.address);
+    setWhatsapp(store.whatsapp);
+    setQrisImageUrl(store.qrisImageUrl);
+  }, [store.id, store.name, store.address, store.whatsapp, store.qrisImageUrl]);
 
   const handleQrisFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -343,7 +350,18 @@ export const StoreSettings: React.FC<StoreSettingsProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onDeleteCashier(c.id)}
+                      onClick={async () => {
+                        setCashierErr('');
+                        try {
+                          await onDeleteCashier(c.id);
+                        } catch (err) {
+                          setCashierErr(
+                            err instanceof Error
+                              ? err.message
+                              : 'Gagal menghapus akun kasir.',
+                          );
+                        }
+                      }}
                       aria-label={`Hapus kasir ${c.name}`}
                       className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-red-200 hover:bg-red-50 text-red-700 shrink-0 cursor-pointer"
                     >

@@ -27,7 +27,12 @@
     margin: 12mm;
   }
 
+  html,
   body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
   }
@@ -42,21 +47,24 @@
   body[data-print-target="receipt"] #thermal-receipt-print,
   body[data-print-target="receipt"] #thermal-receipt-print * {
     visibility: visible;
+    color: #000000 !important;
   }
 
   body:not([data-print-target]) #thermal-receipt-print,
   body[data-print-target="receipt"] #thermal-receipt-print {
-    position: fixed;
+    position: absolute;
     left: 0;
     top: 0;
+    z-index: 99999;
     width: 54mm;
     max-width: 54mm;
     padding: 0;
     margin: 0;
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     font-family: "JetBrains Mono", monospace !important;
-    font-size: 11px !important;
+    font-size: 10px !important;
     line-height: 1.35 !important;
     color: #000000 !important;
     background: #ffffff !important;
@@ -66,26 +74,33 @@
   body[data-print-target="kitchen"] #thermal-kitchen-print,
   body[data-print-target="kitchen"] #thermal-kitchen-print * {
     visibility: visible;
+    color: #000000 !important;
   }
 
   body[data-print-target="kitchen"] #thermal-kitchen-print {
-    position: fixed;
+    position: absolute;
     left: 0;
     top: 0;
+    z-index: 99999;
     width: 54mm;
     max-width: 54mm;
     padding: 0;
     margin: 0;
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     font-family: "JetBrains Mono", monospace !important;
-    font-size: 12px !important;
+    font-size: 11px !important;
     line-height: 1.4 !important;
     color: #000000 !important;
     background: #ffffff !important;
   }
 
   /* Omzet Report A4 Print */
+  body:not([data-print-target="omzet"]) #omzet-report-print {
+    display: none !important;
+  }
+
   body[data-print-target="omzet"] #omzet-report-print,
   body[data-print-target="omzet"] #omzet-report-print * {
     visibility: visible;

@@ -250,6 +250,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
   };
 
   const handleLoadOpenOrder = (order: OpenOrder) => {
+    resetIdempotencyKey();
     setCart(
       order.items.map((item) => ({
         productId: item.productId,
@@ -506,7 +507,10 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
                     min={0}
                     step={1}
                     value={discountInput}
-                    onChange={(e) => setDiscountInput(e.target.value)}
+                    onChange={(e) => {
+                      resetIdempotencyKey();
+                      setDiscountInput(e.target.value);
+                    }}
                     placeholder="0"
                     className="w-full min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white font-mono tabular-nums text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
@@ -607,6 +611,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    resetIdempotencyKey();
                     setPaymentMethod('Tunai');
                     setError('');
                   }}
@@ -622,6 +627,7 @@ export const PosTerminal: React.FC<PosTerminalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    resetIdempotencyKey();
                     setPaymentMethod('QRIS');
                     setError('');
                   }}
