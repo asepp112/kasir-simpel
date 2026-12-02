@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thermal 58mm Receipt, Kitchen Order Ticket & A4 Omzet Report Print Styles */
+@media print {
+  @page {
+    size: 58mm auto;
+    margin: 2mm;
+  }
+
+  @page omzet {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  /* Default or Receipt mode */
+  body:not([data-print-target]) #thermal-receipt-print,
+  body:not([data-print-target]) #thermal-receipt-print *,
+  body[data-print-target="receipt"] #thermal-receipt-print,
+  body[data-print-target="receipt"] #thermal-receipt-print * {
+    visibility: visible;
+  }
+
+  body:not([data-print-target]) #thermal-receipt-print,
+  body[data-print-target="receipt"] #thermal-receipt-print {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 54mm;
+    max-width: 54mm;
+    padding: 0;
+    margin: 0;
+    box-shadow: none !important;
+    border: none !important;
+    font-family: "JetBrains Mono", monospace !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  /* Kitchen Order Ticket (Print Pesanan) */
+  body[data-print-target="kitchen"] #thermal-kitchen-print,
+  body[data-print-target="kitchen"] #thermal-kitchen-print * {
+    visibility: visible;
+  }
+
+  body[data-print-target="kitchen"] #thermal-kitchen-print {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 54mm;
+    max-width: 54mm;
+    padding: 0;
+    margin: 0;
+    box-shadow: none !important;
+    border: none !important;
+    font-family: "JetBrains Mono", monospace !important;
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  /* Omzet Report A4 Print */
+  body[data-print-target="omzet"] #omzet-report-print,
+  body[data-print-target="omzet"] #omzet-report-print * {
+    visibility: visible;
+  }
+
+  body[data-print-target="omzet"] #omzet-report-print {
+    page: omzet;
+    display: block !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
