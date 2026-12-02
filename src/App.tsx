@@ -262,6 +262,9 @@ export default function App() {
     eventSource.addEventListener('sync', () => {
       refresh();
     });
+    eventSource.addEventListener('error', () => {
+      // Browser EventSource handles transient reconnects automatically
+    });
 
     return () => {
       cancelled = true;

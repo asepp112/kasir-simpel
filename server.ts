@@ -702,9 +702,36 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.use(
+    (
+      err: unknown,
+      _req: Request,
+      res: Response,
+      _next: NextFunction,
+    ) => {
+      if (res.headersSent) return;
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Terjadi kesalahan internal pada server.',
+      });
+    },
+  );
+
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Kasir Simpel server berjalan di http://localhost:${PORT}`);
   });
+
+  httpServer.on('clientError', (_err, socket) => {
+    if (socket.writable) {
+      socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+    }
+  });
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Kasir Simpel] Unhandled promise rejection:', reason);
+});
 
 startServer();

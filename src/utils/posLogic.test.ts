@@ -17,6 +17,7 @@ import {
   normalizeWhatsAppPhone,
 } from './posLogic';
 import type { FeeSettlement, StoreExpense, Transaction } from '../types';
+import { isViteWebSocketRejection } from './viteErrorGuard';
 
 test('formatRupiah formats Indonesian currency without decimals', () => {
   assert.equal(formatRupiah(0), 'Rp 0');
@@ -526,5 +527,31 @@ test('filterAndPaginateTransactions and filterAndPaginateAdminStores support sea
   });
   assert.equal(settled.total, 1);
   assert.equal(settled.items[0].store.id, 's1');
+});
+
+test('isViteWebSocketRejection catches Vite HMR WebSocket failures without suppressing app errors', () => {
+  assert.equal(
+    isViteWebSocketRejection(new Error('WebSocket closed without opened.')),
+    true,
+  );
+  assert.equal(
+    isViteWebSocketRejection('[vite] failed to connect to websocket'),
+    true,
+  );
+  assert.equal(
+    isViteWebSocketRejection(
+      new Error('WebSocket handshake failed'),
+      'https://example.com/@vite/client',
+    ),
+    true,
+  );
+  assert.equal(
+    isViteWebSocketRejection(new Error('Uang tunai masih kurang Rp 500')),
+    false,
+  );
+  assert.equal(
+    isViteWebSocketRejection(new TypeError('Cannot read properties of undefined')),
+    false,
+  );
 });
 

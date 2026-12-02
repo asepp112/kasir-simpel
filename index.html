@@ -12,6 +12,41 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        if (window.__kasirSimpelViteGuard) return;
+        window.__kasirSimpelViteGuard = true;
+        function isViteWsFailure(reason, filename) {
+          var msg = '';
+          var stack = '';
+          if (typeof reason === 'string') {
+            msg = reason;
+          } else if (reason && typeof reason === 'object') {
+            msg = String(reason.message || reason.type || '');
+            stack = String(reason.stack || '');
+          }
+          var combined = (msg + ' ' + stack + ' ' + String(filename || '')).toLowerCase();
+          var isKnownMsg =
+            combined.indexOf('websocket closed without opened') !== -1 ||
+            combined.indexOf('failed to connect to websocket') !== -1;
+          var isViteClient =
+            combined.indexOf('@vite/client') !== -1 ||
+            combined.indexOf('vite-hmr') !== -1 ||
+            combined.indexOf('setupwebsocket') !== -1;
+          return isKnownMsg || (isViteClient && combined.indexOf('websocket') !== -1);
+        }
+        window.addEventListener('unhandledrejection', function (event) {
+          if (event && isViteWsFailure(event.reason)) {
+            event.preventDefault();
+          }
+        });
+        window.addEventListener('error', function (event) {
+          if (event && isViteWsFailure(event.error || event.message, event.filename)) {
+            event.preventDefault();
+          }
+        });
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900">
     <div id="root"></div>
